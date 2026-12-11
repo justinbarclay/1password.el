@@ -421,12 +421,28 @@ You can use `1password-search-id' to find the id for of an entry."
 This method generates defers to 1Password to generate a password using the options '20,letters,digits'"
   (interactive)
   (condition-case err
-      (let* ((template-file (make-temp-file "1password-create.json"))
-             (template-buffer (aio-await (1password--fetch-template "Login" template-file))))
-        (1password--update-template template-buffer)
-        (if (aio-await (1password--create template-buffer template-file))
-            (message "1Password entry created")
-          (message "Unable to create 1Password entry")))
+      (let ((template-file (make-temp-file "1password-create.json"))
+            (template-buffer nil))
+        (unwind-protect
+            (progn
+              ;; Fetch inside `unwind-protect' so `template-file' and its
+              ;; buffer are still cleaned up if fetching fails.
+              (setq template-buffer
+                    (aio-await (1password--fetch-template "Login" template-file)))
+              (1password--update-template template-buffer)
+              (if (aio-await (1password--create template-buffer template-file))
+                  (message "1Password entry created")
+                (message "Unable to create 1Password entry")))
+          ;; `1password--create' writes via `write-region' after
+          ;; `set-visited-file-name', leaving the buffer marked modified;
+          ;; clear the flag so `kill-buffer' does not prompt.
+          (when-let* ((buf (or template-buffer (get-buffer template-file)))
+                      ((buffer-live-p buf)))
+            (with-current-buffer buf
+              (set-buffer-modified-p nil))
+            (kill-buffer buf))
+          (when (file-exists-p template-file)
+            (delete-file template-file))))
     (error (message "%s" (error-message-string err)))))
 
 
