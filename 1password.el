@@ -404,7 +404,7 @@ This method generates defers to 1Password to generate a password using the optio
   (let* ((template-file (make-temp-file "1password-create.json"))
          (template-buffer (aio-await (1password--fetch-template "Login" template-file))))
     (1password--update-template template-buffer)
-    (if (aio-await (1password--create template-bugger template-file))
+    (if (aio-await (1password--create template-buffer template-file))
         (message "1Password entry created")
       (message "Unable to create 1Password entry"))))
 

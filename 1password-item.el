@@ -268,7 +268,6 @@ from the 1Password CLI."
                 "--archive"
                 "--vault"
                 vault))
-         (message "delete")
          (result (aio-await (1password--execute-async args 'identity))))
     ;; Clear cache and return result
     (setq 1password--item-cache nil)
