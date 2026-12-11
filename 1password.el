@@ -343,48 +343,56 @@ You can use `1password-search-id' to find the id for of an entry."
 (aio-defun 1password-share ()
   "Shares the selected 1Password entry to the specified entry."
   (interactive)
-
-  (let* ((id (aio-await (1password--search-id)))
-         (response (aio-await
-                    (1password--share id
-                                      (read-string "Email: ")))))
-    (if response
-        (progn
-          (kill-new response)
-          (message "1Password share link copied to clipboard"))
-      (message "1Password entry not found or does not contain a share link"))))
+  (condition-case err
+      (let* ((id (aio-await (1password--search-id)))
+             (response (aio-await
+                        (1password--share id
+                                          (read-string "Email: ")))))
+        (if response
+            (progn
+              (kill-new response)
+              (message "1Password share link copied to clipboard"))
+          (message "1Password entry not found or does not contain a share link")))
+    (error (message "%s" (error-message-string err)))))
 
 
 ;;;###autoload (autoload '1password-search-id "1password" nil t)
 (aio-defun 1password-search-id ()
   "Search for 1Password id by entry name by title."
   (interactive)
-  (kill-new (aio-await (1password--search-id)))
-  (message "1Password ID copied to clipboard"))
+  (condition-case err
+      (progn
+        (kill-new (aio-await (1password--search-id)))
+        (message "1Password ID copied to clipboard"))
+    (error (message "%s" (error-message-string err)))))
 
 ;;;###autoload (autoload '1password-search-password "1password" nil t)
 (aio-defun 1password-search-password ()
   "Search for password by entry name."
   (interactive)
-  (let* ((id (aio-await (1password--search-id)))
-         (vault (1password--find-vault id))
-         (result (aio-await (1password--read id
-                                             "password"
-                                             vault))))
-    (if result
-        (progn
-          (kill-new result)
-          (message "1Password secret copied to clipboard"))
-      (message "1Password entry not found or does not contain a password"))))
+  (condition-case err
+      (let* ((id (aio-await (1password--search-id)))
+             (vault (1password--find-vault id))
+             (result (aio-await (1password--read id
+                                                 "password"
+                                                 vault))))
+        (if result
+            (progn
+              (kill-new result)
+              (message "1Password secret copied to clipboard"))
+          (message "1Password entry not found or does not contain a password")))
+    (error (message "%s" (error-message-string err)))))
 
 ;;;###autoload (autoload '1password-delete "1password" nil t)
 (aio-defun 1password-delete ()
   "Deletes the selected 1password entry."
   (interactive)
-  (let* ((id (aio-await (1password--search-id)))
-         (vault (1password--find-vault id)))
-    (aio-await (1password--delete id vault))
-    (message "1Password entry deleted")))
+  (condition-case err
+      (let* ((id (aio-await (1password--search-id)))
+             (vault (1password--find-vault id)))
+        (aio-await (1password--delete id vault))
+        (message "1Password entry deleted"))
+    (error (message "%s" (error-message-string err)))))
 
 ;; (aio-defun 1password-generate-password ()
 ;;   "Generates a random password using 1Password"
@@ -401,12 +409,14 @@ You can use `1password-search-id' to find the id for of an entry."
 
 This method generates defers to 1Password to generate a password using the options '20,letters,digits'"
   (interactive)
-  (let* ((template-file (make-temp-file "1password-create.json"))
-         (template-buffer (aio-await (1password--fetch-template "Login" template-file))))
-    (1password--update-template template-buffer)
-    (if (aio-await (1password--create template-buffer template-file))
-        (message "1Password entry created")
-      (message "Unable to create 1Password entry"))))
+  (condition-case err
+      (let* ((template-file (make-temp-file "1password-create.json"))
+             (template-buffer (aio-await (1password--fetch-template "Login" template-file))))
+        (1password--update-template template-buffer)
+        (if (aio-await (1password--create template-buffer template-file))
+            (message "1Password entry created")
+          (message "Unable to create 1Password entry")))
+    (error (message "%s" (error-message-string err)))))
 
 
 ;; Local Variables:
