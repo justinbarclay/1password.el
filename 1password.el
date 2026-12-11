@@ -127,7 +127,7 @@ and return from the entry that matches `ID-OR-NAME'.
   "Search `1password--item-cache' for the vault name of the entry with `ID'."
   (thread-last (cl-find id 1password--item-cache :test
                         (lambda (target item)
-                          (eq (gethash "id" item) target)))
+                          (equal (gethash "id" item) target)))
                (gethash "vault")
                (gethash "name")))
 
