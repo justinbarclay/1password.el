@@ -59,17 +59,10 @@ output of the call to the 1Password CLI.  By default, this is
                             (aio-resolve
                              promise
                              (lambda ()
-                               (if (zerop (process-exit-status process))
-                                   (condition-case err
-                                       (funcall process-parse-fn op-response)
-                                     ;; Reject on parse error
-                                     (error (progn
-                                              (message "%s" err)
-                                              nil)))
-                                 ;; Reject on non-zero exit
-                                 (progn
-                                   (message "1Password process failed: %s. Output: %s" event op-response)
-                                   nil)))))))))
+                               (if (and (eq status 'exit)
+                                        (zerop (process-exit-status process)))
+                                   (funcall process-parse-fn (or op-response ""))
+                                 (error "1Password process failed: %s" event)))))))))
     (unless qualifed-executable
       (error (format "Unable to find 1Password CLI '%s'" qualifed-executable)))
     (make-process :name "1password"
