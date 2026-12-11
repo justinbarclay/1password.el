@@ -115,13 +115,12 @@ and return from the entry that matches `ID-OR-NAME'.
 
 `VAULT' is the name of the vault to search for the entry in."
   (let ((fields (mapconcat #'symbol-name field-keys ",")))
-    (string-join (append (list "item"
-                               "get"
-                               id-or-name
-                               "--format" "json")
-                         (when field-keys (list "--fields" fields))
-                         (when vault (list "--vault" vault)))
-                 " ")))
+    (append (list "item"
+                  "get"
+                  id-or-name
+                  "--format" "json")
+            (when field-keys (list "--fields" fields))
+            (when vault (list "--vault" vault)))))
 
 (defun 1password--find-vault (id)
   "Search `1password--item-cache' for the vault name of the entry with `ID'."
@@ -134,7 +133,10 @@ and return from the entry that matches `ID-OR-NAME'.
 ;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; 1Password Auth Source
 ;;;;;;;;;;;;;;;;;;;;;;;;;
-(cl-defun 1password--search (&rest args &key id-or-name field-keys vault)
+(cl-defun 1password--search (&rest args
+                                   &key id-or-name
+                                   (field-keys '(username password))
+                                   vault)
   "Search 1Password for an entry using information within in `ARGS'.
 
 1Password--search will search in `VAULT' for an entry matching
@@ -145,28 +147,36 @@ all vaults.
 item if a match is found.  If any matches are found
 1Password--search will try to return the fields specified in
 `FIELD-KEYS'."
-  (condition-case json-error
-      (thread-first (apply #'1password--get-query-builder args)
-                    1password--execute-in-buffer
-                    1password--extract-data)
-    ;; If we get an error, we can try to parse the buffer for ids
-    ;; and ask the user for the right entry
-    (error (if-let* ((ids (1password--parse-buffer-for-ids))
-                     (id (1password--search-id ids)))
-               (thread-first (apply #'1password--get-query-builder :id-or-name id :field-keys field-keys :vault vault)
-                             1password--execute-in-buffer
-                             1password--extract-data)
-             json-error))))
+  (when id-or-name
+    (let* ((ambiguous-ids nil)
+           (read-fn (lambda () (1password--extract-data (json-parse-buffer))))
+           (on-error-fn (lambda (_exit-code)
+                          (setq ambiguous-ids (1password--parse-buffer-for-ids))
+                          nil)))
+      (or (1password--execute-in-buffer
+           (apply #'1password--get-query-builder args)
+           read-fn
+           nil
+           on-error-fn)
+          (when-let* ((ids ambiguous-ids)
+                      (id (aio-wait-for (1password--search-id ids))))
+            (1password--execute-in-buffer
+             (1password--get-query-builder :id-or-name id
+                                           :field-keys field-keys
+                                           :vault vault)
+             read-fn
+             nil
+             #'ignore))))))
 
 (defun 1password--parse-buffer-for-ids ()
-  "Return a list of all ids found in the *1password* buffer.
+  "Return a list of all ids found in the current buffer.
 
 When searching for entries in 1Password, if the query is not
 specific enough it is possible for 1Password to find multiple
 entries.  We can parse out these entries and try to give the user
 a second chance.
 
-For example if the *1password* buffer contains:
+For example if the buffer contains:
 
 [ERROR] 2023/05/20 00:20:53 More than one item matches \"login\".
 Try again and specify the item by its ID:
@@ -182,16 +192,15 @@ Then if we called:
      \"j6f64bfgbg3wssv6lklmsc6ayu\"
      \"gijwlc4a2iipno6rm47sx6bxni\"
      \"ai46l2ccrszcvygm2v6lltgchq\")"
-  (with-current-buffer (get-buffer-create "*1password*")
-    (let ((ids '()))
-      (goto-char (point-min))
-      (while (not (eq (point-max)
-                      (point)))
-        (search-forward "Private: " nil 1)
-        (and (not (eq (point)
-                      (point-max)))
-             (setq ids (cons (buffer-substring (point) (pos-eol)) ids))))
-      ids)))
+  (let ((ids '()))
+    (goto-char (point-min))
+    (while (not (eq (point-max)
+                    (point)))
+      (re-search-forward "in vault .+: " nil 1)
+      (and (not (eq (point)
+                    (point-max)))
+           (setq ids (cons (buffer-substring (point) (pos-eol)) ids))))
+    ids))
 
 (cl-defun 1password--auth-source-search (&rest spec
                                                &key host id
