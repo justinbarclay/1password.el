@@ -83,34 +83,32 @@
      nil
      nil
      template-file))
-  (aio-await
-   (1password--execute-async
-    (string-join (list
-                  "item"
-                  "create"
-                  "--template"
-                  template-file
-                  "--generate-password=20,letters,digits")
-                 " ")
-    'identity))
-  ;; Clear cache and return result
-  (setq 1password--item-cache nil))
+  (let* ((args (list
+                "item"
+                "create"
+                "--template"
+                template-file
+                "--generate-password=20,letters,digits"))
+         (result (aio-await (1password--execute-async args 'identity))))
+    ;; Clear cache and return result
+    (setq 1password--item-cache nil)
+    result))
 
 (defun 1password--update-template (template-buffer)
   "Update the `TEMPLATE-BUFFER' with user supplied values."
   (with-current-buffer template-buffer
-    (setq template (json-parse-buffer))
-    (puthash "title" (read-string "Entry name: ") template)
-    (puthash "fields"
-             (apply 'vector
-                    (1password--update-template-fields
-                     (gethash "fields" template)))
-             template)
-    (read-only-mode -1)
-    (erase-buffer)
-    (goto-char (point-min))
-    (json-insert template)
-    (read-only-mode 1)))
+    (let ((template (json-parse-buffer)))
+      (puthash "title" (read-string "Entry name: ") template)
+      (puthash "fields"
+               (apply 'vector
+                      (1password--update-template-fields
+                       (gethash "fields" template)))
+               template)
+      (read-only-mode -1)
+      (erase-buffer)
+      (goto-char (point-min))
+      (json-insert template)
+      (read-only-mode 1))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; 1Password Share
@@ -127,12 +125,10 @@
   "Generate a link for `ITEM-ID' that is valid for the given `EMAIL'.
 
 This link will be valid for 7Hours."
-  (let ((args (string-join
-               (list "item"
-                     "share"
-                     item-id
-                     "--emails" email)
-               " ")))
+  (let ((args (list "item"
+                    "share"
+                    item-id
+                    "--emails" email)))
     (aio-await (1password--execute-async args 'identity))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -240,6 +236,7 @@ from the 1Password CLI."
 - `VAULT' is the vault where the entry is stored
 - `ENTRY-ID' is the id of the entry"
   (let ((args (list "read"
+                    "-n"
                     (string-join
                      (list "op:/" vault entry-id field)
                      "/"))))
