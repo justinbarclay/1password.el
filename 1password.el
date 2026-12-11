@@ -211,16 +211,18 @@ If both `ID' and `HOST' are specified in `SPEC',
 1password--auth-source-search will search by id.
 
 If the host you are searching for has more than 1 entry within
-1Password, `1password--auth-source-search' will throw a parsing
-error.  If this is the case it is recommended that you set the
-host to be a unique name or use the 1Password ID for the item.
+1Password, `1password--auth-source-search' will prompt to pick
+the matching entry by ID.  To avoid prompting, it is recommended
+that you set the host to be a unique name or use the 1Password ID
+for the item.
 
 You can use `1password-search-id' to find the id for of an entry."
-  (thread-last (1password--search :id-or-name (or host id))
-               (cl-substitute :secret :password)
-               (cl-substitute :user :username)
-               (append (list :backend '1password :host host :port nil))
-               (list)))
+  (when-let* ((result (1password--search :id-or-name (or id host))))
+    (thread-last result
+                 (cl-substitute :secret :password)
+                 (cl-substitute :user :username)
+                 (append (list :backend '1password :host host :port nil))
+                 (list))))
 
 (defvar 1password-auth-source-backend
   (auth-source-backend
