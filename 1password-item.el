@@ -46,18 +46,20 @@
 (aio-defun 1password--fetch-template (category &optional buffer-name)
   "Fetches the `op' template for the chosen `CATEGORY'."
   (let ((template-buffer (get-buffer-create (or buffer-name
-                                                "*1password-template*"))))
-    (aio-await (1password--execute-async
-                (string-join (list
-                              "item"
-                              "template"
-                              "get"
-                              category
-                              "--format"
-                              "json")
-                             " ")
-                'identity
-                template-buffer))
+                                                "*1password-template*")))
+        (template (aio-await (1password--execute-async
+                              (list "item"
+                                    "template"
+                                    "get"
+                                    category
+                                    "--format"
+                                    "json")
+                              #'identity))))
+    (with-current-buffer template-buffer
+      (read-only-mode -1)
+      (erase-buffer)
+      (insert template)
+      (goto-char (point-min)))
     template-buffer))
 
 (defun 1password--update-template-fields (fields)
